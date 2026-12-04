@@ -1,0 +1,44 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip project (zip tidak perlu diekstrak manual)
+        run: |
+          ZIP=$(ls *.zip | head -n1)
+          echo "Memakai: $ZIP"
+          mkdir -p project
+          unzip -q "$ZIP" -d project
+          GRADLE_FILE=$(find project -name settings.gradle.kts | head -n1)
+          echo "PROJECT_DIR=$(dirname "$GRADLE_FILE")" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: Build debug APK
+        run: |
+          cd "$PROJECT_DIR"
+          gradle assembleDebug --stacktrace
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp app/build/outputs/apk/debug/*.apk "$GITHUB_WORKSPACE/out/AssistiveTouch.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AssistiveTouch-APK
+          path: out/AssistiveTouch.apk
